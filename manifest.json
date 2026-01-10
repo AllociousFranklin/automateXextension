@@ -3,35 +3,35 @@
   "name": "AutoPilotX",
   "version": "1.0",
   "description": "AI-powered auto-filling for Google Forms.",
-
   "permissions": [
     "activeTab",
     "scripting",
     "storage"
   ],
-
   "host_permissions": [
     "https://automatex-ugzw.onrender.com/*",
     "https://docs.google.com/*"
   ],
-
   "background": {
     "service_worker": "background.js"
   },
-
   "action": {
     "default_popup": "popup.html",
     "default_title": "AutoPilotX"
   },
-
   "content_scripts": [
     {
       "matches": [
-        "https://docs.google.com/forms/*",
-        "https://docs.google.com/forms/d/*"
+        "<all_urls>"
       ],
-      "js": ["content.js"],
-      "run_at": "document_idle"
+      "js": [
+        "strategies/BaseStrategy.js",
+        "strategies/GoogleFormStrategy.js",
+        "strategies/StandardFormStrategy.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ]
 }

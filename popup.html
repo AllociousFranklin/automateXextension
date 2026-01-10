@@ -1,64 +1,219 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <title>AutoPilotX</title>
-    <style>
-      body {
-        width: 240px;
-        padding: 15px;
-        font-family: Arial, sans-serif;
-      }
 
-      .label {
-        font-size: 14px;
-        margin-bottom: 6px;
-        font-weight: bold;
-      }
+<head>
+  <title>AutoPilotX</title>
+  <style>
+    :root {
+      --primary: #1e1e1e;
+      --accent: #007aff;
+      --border: #333;
+      --text: #ffffff;
+      --text-sub: #a0a0a0;
+      --bg: #121212;
+    }
 
-      input {
-        width: 100%;
-        padding: 8px;
-        margin-bottom: 12px;
-        border-radius: 6px;
-        border: 1px solid #ccc;
-        font-size: 14px;
-      }
+    body {
+      width: 300px;
+      padding: 0;
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+    }
 
-      button {
-        padding: 10px;
-        width: 100%;
-        background: black;
-        color: white;
-        border-radius: 6px;
-        border: none;
-        cursor: pointer;
-        font-size: 16px;
-        margin-top: 5px;
-      }
+    .header {
+      background: var(--primary);
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
 
-      #status {
-        font-size: 13px;
-        margin-top: 8px;
-        color: green;
-        display: none;
-      }
-    </style>
-  </head>
+    .logo {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
-  <body>
+    .version {
+      font-size: 11px;
+      color: var(--text-sub);
+      background: #333;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .content {
+      padding: 20px;
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+
+    .label {
+      font-size: 12px;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #1e1e1e;
+      color: white;
+      font-size: 13px;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+      line-height: 1.4;
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .helper-text {
+      font-size: 11px;
+      color: #666;
+      margin-bottom: 6px;
+      margin-top: 2px;
+    }
+
+    button {
+      padding: 12px;
+      width: 100%;
+      background: var(--accent);
+      color: white;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.secondary {
+      background: var(--border);
+      color: var(--text-sub);
+      margin-top: 10px;
+      padding: 8px;
+      font-size: 12px;
+    }
+
+    button.secondary:hover {
+      color: white;
+    }
+
+    #status,
+    #personaStatus {
+      font-size: 12px;
+      margin-top: 8px;
+      color: #34c759;
+      display: none;
+      text-align: center;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 15px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: #444;
+    }
+
+    .btn-container {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <div class="logo">
+      <span>✨</span> AutoPilotX
+    </div>
+    <span class="version">v1.2</span>
+  </div>
+
+  <div class="content">
     <!-- API Key Section -->
-    <div class="label">Gemini API Key</div>
-    <input id="apiKeyInput" type="text" placeholder="Enter API Key" />
+    <div class="section">
+      <div class="label">Gemini API Key 🔑</div>
+      <input id="apiKeyInput" type="password" placeholder="Paste your API key here..." />
+    </div>
 
-    <button id="saveKey">Save API Key</button>
+    <!-- Structured Profile Section (Free Mode) -->
+    <div class="section">
+      <div class="label" style="color: #4CAF50;">⚡ Quick Profile (Free Mode)</div>
+      <div class="helper-text">Fill these to save API costs & run faster.</div>
 
-    <div id="status">Saved!</div>
+      <div style="margin-top:8px;">
+        <input type="text" id="userName" placeholder="Full Name" style="margin-bottom:6px;">
+        <input type="text" id="userEmail" placeholder="Email Address" style="margin-bottom:6px;">
+        <input type="text" id="userPhone" placeholder="Phone Number" style="margin-bottom:6px;">
+        <input type="text" id="userLinkedin" placeholder="LinkedIn URL" style="margin-bottom:6px;">
+        <input type="text" id="userGithub" placeholder="GitHub URL" style="margin-bottom:6px;">
+        <input type="text" id="userPortfolio" placeholder="Portfolio / Website" style="margin-bottom:6px;">
+      </div>
+    </div>
 
-    <hr style="margin: 15px 0;">
+    <!-- Persona Section -->
+    <div class="section">
+      <div class="label">Your Persona (The Brain)</div>
+      <div class="helper-text">Paste your Resume, Bio, or Job History here.</div>
+      <textarea id="personaInput" rows="5"
+        placeholder="I am a Senior Software Engineer with 5 years of experience in React and Node.js. My strength is..."></textarea>
 
-    <!-- Auto Fill Button -->
-    <button id="autofill">Auto-Fill Form</button>
+      <div class="btn-container">
+        <button id="saveKey">Save Settings</button>
+      </div>
+      <div id="status">Saved Successfully!</div>
+    </div>
 
-    <script src="popup.js"></script>
-  </body>
+    <div class="section" style="margin-bottom:0;">
+      <div class="label">Actions</div>
+      <button id="autofill" style="background:#333; border: 1px solid #444;">Trigger Auto-Fill (Manual)</button>
+      <div style="font-size:10px; color:#555; text-align:center; margin-top:8px;">
+        Tip: Use the floating ✨ button on the page!
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    Production Ready • Universal Engine
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+
 </html>
