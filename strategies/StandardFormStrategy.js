@@ -10,7 +10,7 @@ class StandardFormStrategy extends BaseStrategy {
         // Also apply if IFRAMES exist (as the form might be inside one, and we want to inject there too)
         if (document.querySelector("iframe")) return true;
 
-        return document.querySelectorAll("input, textarea, select, [role='radiogroup'], [role='listbox'], [role='checkbox'], [role='radio']").length > 0;
+        return document.querySelectorAll("input, textarea, select, button, [role='radiogroup'], [role='listbox'], [role='checkbox'], [role='radio']").length > 0;
     }
 
     extractQuestions() {
@@ -245,6 +245,54 @@ class StandardFormStrategy extends BaseStrategy {
             });
         });
 
+
+
+        // 4. Process BUTTON Groups (For modern quizzes using simple <button> for options)
+        // Heuristic: Buttons that are siblings or share a small parent container
+        const allButtons = Array.from(document.querySelectorAll("button, div[role='button']"));
+        // Filter out obviously navigation buttons
+        const potentialOptionButtons = allButtons.filter(b => {
+            const txt = b.innerText.toLowerCase().trim();
+            return this._isVisible(b) &&
+                !txt.match(/^(next|back|submit|continue|search|menu|login|sign|close)$/);
+        });
+
+        if (potentialOptionButtons.length > 1) {
+            // Group by parent
+            const parentMap = new Map();
+            potentialOptionButtons.forEach(btn => {
+                let parent = btn.parentElement;
+                if (!parentMap.has(parent)) parentMap.set(parent, []);
+                parentMap.get(parent).push(btn);
+            });
+
+            for (const [parent, buttons] of parentMap.entries()) {
+                // Valid group if > 1 button and parent isn't huge (like body)
+                if (buttons.length < 2) continue;
+
+                // Extract options
+                const options = buttons.map(b => ({
+                    val: b.innerText.trim(),
+                    element: b
+                })).filter(o => o.val.length > 0);
+
+                if (options.length < 2) continue;
+
+                const currentId = idCounter++;
+                // Use our greedy label finder on the first button
+                const question = this._findLabelForGroup(buttons[0]) || "Choose an option";
+
+                this.elementMap[currentId] = { type: 'button_group', elements: options };
+
+                items.push({
+                    id: currentId,
+                    question: question,
+                    type: "mcq",
+                    options: options.map(o => o.val)
+                });
+            }
+        }
+
         return items;
     }
 
@@ -271,6 +319,20 @@ class StandardFormStrategy extends BaseStrategy {
                 target.element.dispatchEvent(new Event('input', { bubbles: true }));
                 target.element.dispatchEvent(new Event('change', { bubbles: true }));
                 target.element.blur();
+                target.element.dispatchEvent(new Event('input', { bubbles: true }));
+                target.element.dispatchEvent(new Event('change', { bubbles: true }));
+                target.element.blur();
+            }
+            else if (target.type === 'button_group') {
+                const safeAnswer = (ans.answer || "").toLowerCase().trim();
+                const best = target.elements.find(o => o.val.toLowerCase().includes(safeAnswer));
+                if (best) {
+                    console.log("AutoPilotX [Standard]: Clicking button option", best.val);
+                    best.element.click();
+                } else {
+                    // Fallback: Click first if confident?? No, safer to skip.
+                    console.warn("AutoPilotX: Could not find button matching answer", ans.answer);
+                }
             }
             else if (target.type === 'select') {
                 if (!target.element.isConnected) {
@@ -467,75 +529,77 @@ class StandardFormStrategy extends BaseStrategy {
     }
 
     _findLabelForGroup(el) {
-        // 0. Explicit ARIA on the container (if the radio is inside a role=group/radiogroup)
-        const ariaGroup = el.closest("[role='radiogroup'], [role='group']");
-        if (ariaGroup) {
-            if (ariaGroup.getAttribute('aria-label')) return ariaGroup.getAttribute('aria-label');
-            if (ariaGroup.getAttribute('aria-labelledby')) {
-                const id = ariaGroup.getAttribute('aria-labelledby');
-                const labelEl = document.getElementById(id);
-                if (labelEl) return labelEl.innerText.trim();
-            }
-        }
+        // GREEDY UNIVERSAL APPROACH:
+        // 1. Walk up to the first "Cluster Container"
+        // A cluster is a parent that likely holds the question and options.
+        // We look for block-level elements.
 
-        // 1. Try Fieldset Legend
-        const fieldset = el.closest("fieldset");
-        if (fieldset) {
-            const legend = fieldset.querySelector("legend");
-            if (legend) return legend.innerText.trim();
-        }
-
-        // 2. Try common frameworks (Bootstrap, Tailwind, Moodle .qtext, etc.)
-        const groupDiv = el.closest(".form-group, .form-item, .row, .question-container, .input-group, .field-group, .radio-group, .question-wrapper, .item-container, .formulation, .que");
-        if (groupDiv) {
-            // A. Look for specific label classes or headings
-            const labelCandidates = groupDiv.querySelectorAll(".label, .control-label, .question-label, .form-label, .question-text, .qtext, h3, h4, h5, strong, b");
-            for (let candidate of labelCandidates) {
-                // Ensure the candidate is not inside the radio option itself or its direct label
-                if (!candidate.contains(el) && candidate.innerText.trim().length > 3) {
-                    return candidate.innerText.trim();
-                }
-            }
-
-            // B. Fallback to generic <label> which is not the choice label
-            const allLabels = Array.from(groupDiv.querySelectorAll("label"));
-            // Filter out labels that contain input[type=radio] or are the direct parent
-            const candidates = allLabels.filter(lbl => !lbl.querySelector("input[type='radio']") && !lbl.contains(el));
-
-            if (candidates.length > 0) return candidates[0].innerText.trim();
-        }
-
-        // 3. Heuristic: Look for preceding heading/text walking up parents
         let parent = el.parentElement;
-        const stopTags = ['FORM', 'BODY', 'SECTION', 'MAIN'];
+        const blockTags = ['DIV', 'FIELDSET', 'SECTION', 'FORM', 'LI', 'TR'];
+        let bestContainer = null;
 
-        for (let i = 0; i < 4; i++) {
-            if (!parent || stopTags.includes(parent.tagName)) break;
+        // Walk up max 5 levels to find a container that has SOME text not belonging to inputs
+        for (let i = 0; i < 5; i++) {
+            if (!parent || parent === document.body) break;
 
-            // Search previous siblings
-            let prev = parent.previousElementSibling;
-            while (prev) {
-                if (prev.tagName === 'SCRIPT' || prev.tagName === 'STYLE') {
-                    prev = prev.previousElementSibling;
-                    continue;
+            // Check if this parent has significant text content (excluding the options themselves)
+            // This is a rough heuristic: Text length > 20 chars usually means a question description exists.
+            const text = parent.innerText.trim();
+            if (text.length > 20 && blockTags.includes(parent.tagName)) {
+                bestContainer = parent;
+                // Don't break immediately, maybe a higher parent is the better wrapper (e.g. Moodle card)
+                // But usually the closest robust wrapper is best. 
+                // Let's perform a check: if this parent contains OTHER radio buttons of a DIFFERENT group, stop.
+                // If it only contains MY group (or part of it), it's good.
+
+                const radiosInParent = parent.querySelectorAll("input[type='radio']");
+                const distinctNames = new Set(Array.from(radiosInParent).map(r => r.name));
+
+                if (distinctNames.size > 1) {
+                    // This parent wraps multiple questions. The PREVIOUS (child) was better.
+                    // But if bestContainer was just set, we might have overshot. 
+                    // Actually, if we hit a multi-question container, we should backtrack.
+                    break;
                 }
-
-                // Check for Headings or Classes
-                if (
-                    prev.tagName.match(/^H\d/) ||
-                    prev.classList.contains("label") ||
-                    prev.classList.contains("question") ||
-                    prev.classList.contains("title") ||
-                    // Generic reasonable length text block
-                    (prev.innerText && prev.innerText.trim().length > 5 && prev.innerText.trim().length < 250)
-                ) {
-                    return prev.innerText.trim();
-                }
-                prev = prev.previousElementSibling;
-                if (!prev) break;
             }
             parent = parent.parentElement;
         }
+
+        if (bestContainer) {
+            // Found a container. Now "Subtract" the text of the options to leave just the Question.
+            // This is "Concept Extraction".
+            let fullText = bestContainer.innerText;
+
+            // ALSO EXTRACT IMAGES (Important for image-based questions)
+            const images = bestContainer.querySelectorAll("img");
+            images.forEach(img => {
+                const alt = img.getAttribute("alt");
+                const src = img.getAttribute("src");
+
+                // If the image is significant (not a tiny icon)
+                if (img.width > 30 || img.height > 30 || !img.width) {
+                    if (alt && alt.length > 2) {
+                        fullText += ` [Image: ${alt}]`;
+                    } else if (src) {
+                        // Just a marker that an image exists, AI might infer context if text is missing
+                        fullText += ` [Image URL: ${src}]`;
+                    }
+                }
+            });
+
+            // We can simple return the full container text. 
+            // The AI is smart enough to extract the question from "Question 1: What is...? a. 1 b. 2".
+            // It actually helps the AI to see the whole block.
+
+            // Cleanup: remove huge whitespace
+            fullText = fullText.replace(/\s\s+/g, ' ').trim();
+            // Optional: Limit length to avoid sending entire page
+            return fullText.substring(0, 800);
+        }
+
+        // Fallback: Just return previous sibling text if standard fail
+        const prev = el.closest('div, p')?.previousElementSibling;
+        if (prev) return prev.innerText.trim();
 
         return "";
     }

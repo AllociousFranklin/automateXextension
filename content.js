@@ -51,7 +51,7 @@ chrome.storage.local.get(KEYS, (res) => {
     console.log("AutoPilotX [Hybrid]: Loaded local profile.", hybridData);
 
     // Inject FAB on load
-    injectFloatingUI();
+    // injectFloatingUI(); // Disabled by user request
 
     if (res.autopilotRunning) {
         autopilotRunning = true;
@@ -121,7 +121,7 @@ function executeAutofill(apiKeyOverride = null) {
         pageSignature = "";
         lastRequestTime = 0;
 
-        updateFabStatus("running");
+        // updateFabStatus("running");
         startAutofill();
         initAutoObserver();
     });
@@ -130,12 +130,13 @@ function executeAutofill(apiKeyOverride = null) {
 function stopAutofill() {
     autopilotRunning = false;
     chrome.storage.local.set({ autopilotRunning: false });
-    updateFabStatus("idle");
+    // updateFabStatus("idle");
 }
 
 // ---------------------------------------------------------
-// FLOATING UI (FAB) - SHADOW DOM
+// FLOATING UI (FAB) - DISABLED
 // ---------------------------------------------------------
+/*
 function injectFloatingUI() {
     // Only inject in Top Frame to avoid duplicate buttons
     if (window.top !== window.self) return;
@@ -145,75 +146,13 @@ function injectFloatingUI() {
     const host = document.createElement("div");
     host.id = "autopilot-fab-host";
     document.body.appendChild(host);
-
-    const shadow = host.attachShadow({ mode: "open" });
-
-    const style = document.createElement("style");
-    style.textContent = `
-        .fab {
-            position: fixed;
-            bottom: 30px;
-            right: 30px;
-            width: 60px;
-            height: 60px;
-            border-radius: 50%;
-            background: black;
-            color: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-            cursor: pointer;
-            z-index: 2147483647;
-            font-family: sans-serif;
-            transition: transform 0.2s, width 0.3s;
-            overflow: hidden;
-            white-space: nowrap;
-        }
-        .fab:hover { transform: scale(1.05); width: 140px; }
-        .fab:active { transform: scale(0.95); }
-        
-        .icon { font-size: 24px; margin: 0 18px; }
-        .text { opacity: 0; transition: opacity 0.2s; font-size: 14px; font-weight: bold; }
-        .fab:hover .text { opacity: 1; margin-right: 20px;}
-
-        /* STATUS MODES */
-        .fab.running { background: #34A853; width: 60px; }
-        .fab.running .icon { animation: spin 1s infinite linear; }
-        .fab.running:hover { width: 60px; } /* No expand when running */
-
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    `;
-
-    const btn = document.createElement("div");
-    btn.className = "fab";
-    btn.innerHTML = `<span class="icon">✨</span><span class="text">Auto-Fill</span>`;
-
-    btn.onclick = () => {
-        if (btn.classList.contains("running")) {
-            stopAutofill();
-        } else {
-            triggerAutofill();
-        }
-    };
-
-    shadow.appendChild(style);
-    shadow.appendChild(btn);
+    // ... rest of implementation ...
 }
+*/
 
 function updateFabStatus(status) {
-    const host = document.getElementById("autopilot-fab-host");
-    if (!host || !host.shadowRoot) return;
-    const btn = host.shadowRoot.querySelector(".fab");
-    const icon = host.shadowRoot.querySelector(".icon");
-
-    if (status === "running") {
-        btn.classList.add("running");
-        icon.innerText = "⏳";
-    } else {
-        btn.classList.remove("running");
-        icon.innerText = "✨";
-    }
+    // Disabled
+    return;
 }
 
 // ---------------------------------------------------------
